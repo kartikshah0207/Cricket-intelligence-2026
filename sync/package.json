@@ -1,0 +1,19 @@
+{
+  "name": "ipl-live-sync",
+  "description": "Live Cricket API → Firebase Firestore sync engine for IPL Command Center",
+  "version": "1.0.0",
+  "engines": { "node": ">=20" },
+  "main": "syncMatch.js",
+  "scripts": {
+    "start":      "node syncMatch.js",
+    "mock":       "node syncMatch.js --mock",
+    "mock:fast":  "node syncMatch.js --mock --interval=3000",
+    "dev":        "node --watch syncMatch.js --mock"
+  },
+  "dependencies": {
+    "axios":         "^1.7.2",
+    "firebase-admin": "^12.1.0",
+    "dotenv":        "^16.4.5"
+  },
+  "private": true
+}

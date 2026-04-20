@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IPL Command Center — Real-Time Intelligence</title>
+  <meta name="description"
+    content="Real-time IPL analytics: Win probability, AI tactical nudges, wicket threat, pressure index and fan sentiment. Live ball-by-ball intelligence." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Barlow+Condensed:wght@500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+
+  <!-- ══════════════════════════════════════════════════════════════
+     ENVIRONMENT VARIABLES
+     In production: replace these empty strings with your values,
+     or use a server-side template to inject them from .env.local
+     FIREBASE HOOK: Set your real credentials here to go live
+     ══════════════════════════════════════════════════════════ -->
+  <script>
+    window.__ENV__ = {
+      FIREBASE_API_KEY: '',   // ← paste your Firebase key
+      FIREBASE_AUTH_DOMAIN: '',   // ← e.g. yourapp.firebaseapp.com
+      FIREBASE_PROJECT_ID: '',   // ← e.g. ipl-command-center
+      FIREBASE_STORAGE_BUCKET: '',
+      FIREBASE_MESSAGING_SENDER_ID: '',
+      FIREBASE_APP_ID: '',
+      MATCH_ID: 'ipl_2026_match_30',
+    };
+    // If PROJECT_ID is blank, the app runs in MOCK mode automatically
+    window.__FIREBASE_ENABLED__ = !!window.__ENV__.FIREBASE_PROJECT_ID;
+  </script>
+
+  <style>
+    /* ── RESET & ROOT ── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --card: rgba(255, 255, 255, 0.04);
+      --border: rgba(255, 255, 255, 0.08);
+      --green: #39FF14;
+      --green-dim: #25c40d;
+      --red: #FF3131;
+      --red-dim: #cc2020;
+      --gold: #FFB020;
+      --cyan: #00D4FF;
+      --purple: #A855F7;
+      --text: #F1F5F9;
+      --text-2: #94A3B8;
+      --text-3: #475569;
+      --gt-blue: #0B4973;
+      --mi-blue: #004BA0;
+      --mi-gold: #D1AB3E;
+      --glass: rgba(17, 17, 24, 0.75);
+    }
+
+    html,
+    body {
+      height: 100%;
+      scroll-behavior: smooth
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 90% 50% at 50% -5%, rgba(57, 255, 20, .07) 0%, transparent 60%),
+        radial-gradient(ellipse 55% 40% at 90% 90%, rgba(255, 49, 49, .06) 0%, transparent 55%),
+        radial-gradient(ellipse 40% 35% at 5% 80%, rgba(29, 111, 239, .07) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    #app {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column
+    }
+
+    ::-webkit-scrollbar {
+      width: 3px
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(57, 255, 20, .2);
+      border-radius: 3px
+    }
+
+    /* ── GLASS ── */
+    .glass {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-radius: 16px;
+      transition: border-color .4s ease, box-shadow .4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .glass::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255, 255, 255, .03) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .glass:hover {
+      border-color: rgba(57, 255, 20, .2);
+      box-shadow: 0 0 30px rgba(57, 255, 20, .06), 0 8px 32px rgba(0, 0, 0, .4)
+    }
+
+    .glass.danger:hover {
+      border-color: rgba(255, 49, 49, .25);
+      box-shadow: 0 0 30px rgba(255, 49, 49, .08), 0 8px 32px rgba(0, 0, 0, .4)
+    }
+
+    .glass.info:hover {
+      border-color: rgba(0, 212, 255, .25);
+      box-shadow: 0 0 30px rgba(0, 212, 255, .08), 0 8px 32px rgba(0, 0, 0, .4)
+    }
+
+    .glass.royal:hover {
+      border-color: rgba(168, 85, 247, .25);
+      box-shadow: 0 0 30px rgba(168, 85, 247, .08), 0 8px 32px rgba(0, 0, 0, .4)
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes livepulse {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(57, 255, 20, .7)
+      }
+
+      50% {
+        box-shadow: 0 0 0 7px rgba(57, 255, 20, 0)
+      }
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: livepulse 1.6s ease-in-out infinite
+    }
+
+    @keyframes shake {
+
+      0%,
+      100% {
+        transform: translateX(0)
+      }
+
+      10%,
+      50%,
+      90% {
+        transform: translateX(-6px)
+      }
+
+      30%,
+      70% {
+        transform: translateX(6px)
+      }
+    }
+
+    .shake {
+      animation: shake .5s ease
+    }
+
+    @keyframes slideInLeft {
+      from {
+        transform: translateX(-24px);
+        opacity: 0
+      }
+
+      to {
+        transform: translateX(0);
+        opacity: 1
+      }
+    }
+
+    .slide-in {
+      animation: slideInLeft .4s cubic-bezier(.34, 1.56, .64, 1) forwards
+    }
+
+    @keyframes tick {
+      0% {
+        transform: translateY(-8px);
+        opacity: 0
+      }
+
+      100% {
+        transform: translateY(0);
+        opacity: 1
+      }
+    }
+
+    .tick {
+      animation: tick .3s cubic-bezier(.34, 1.56, .64, 1)
+    }
+
+    @keyframes slideDwn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      background: var(--red);
+      border-radius: 50%;
+      margin-right: 6px;
+      box-shadow: 0 0 8px var(--red);
+      animation: blink 1.5s infinite
+    }
+
+    @keyframes blink {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: .4
+      }
+    }
+
+    /* ── PROFILE MODAL ── */
+    #profile-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(8px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #profile-modal.show {
+      display: flex;
+    }
+
+    .prof-card {
+      width: 100%;
+      max-width: 340px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      position: relative;
+      animation: slideDwn .3s ease;
+    }
+
+    .prof-close {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: none;
+      border: none;
+      color: var(--text-3);
+      font-size: 20px;
+      cursor: pointer;
+      transition: color 0.2s;
+    }
+
+    .prof-close:hover {
+      color: white;
+    }
+
+    .prof-avatar-wrap {
+      position: relative;
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 16px;
+      cursor: pointer;
+    }
+
+    .prof-avatar {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      background: linear-gradient(135deg, var(--gt-blue), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 800;
+      shadow: 0 4px 12px rgba(0, 212, 255, 0.3);
+      overflow: hidden;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .prof-avatar-hover {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 18px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .prof-avatar-wrap:hover .prof-avatar-hover {
+      opacity: 1;
+    }
+
+    .prof-input {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      margin-bottom: 12px;
+      transition: border-color 0.3s;
+    }
+
+    .prof-input:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    .prof-label {
+      display: block;
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-3);
+      letter-spacing: .1em;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+
+    .glow-green {
+      text-shadow: 0 0 16px rgba(57, 255, 20, .8);
+      color: var(--green)
+    }
+
+    .glow-red {
+      text-shadow: 0 0 16px rgba(255, 49, 49, .8);
+      color: var(--red)
+    }
+
+    .glow-gold {
+      text-shadow: 0 0 12px rgba(255, 176, 32, .7);
+      color: var(--gold)
+    }
+
+    .glow-cyan {
+      text-shadow: 0 0 12px rgba(0, 212, 255, .7);
+      color: var(--cyan)
+    }
+
+    /* ── CONNECTION STATUS ── */
+    #conn-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 5px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      transition: all .4s ease;
+    }
+
+    #conn-strip.synced {
+      background: rgba(57, 255, 20, .08);
+      border-bottom: 1px solid rgba(57, 255, 20, .2);
+      color: var(--green)
+    }
+
+    #conn-strip.offline {
+      background: rgba(255, 49, 49, .08);
+      border-bottom: 1px solid rgba(255, 49, 49, .2);
+      color: var(--red)
+    }
+
+    #conn-strip.connecting {
+      background: rgba(255, 176, 32, .08);
+      border-bottom: 1px solid rgba(255, 176, 32, .2);
+      color: var(--gold)
+    }
+
+    #conn-strip.mock {
+      background: rgba(0, 212, 255, .06);
+      border-bottom: 1px solid rgba(0, 212, 255, .15);
+      color: var(--cyan)
+    }
+
+    .conn-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0
+    }
+
+    .conn-dot.pulse {
+      animation: livepulse 1.5s ease-in-out infinite
+    }
+
+    /* ── HEADER ── */
+    #header {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: rgba(10, 10, 15, .92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      gap: 12px;
+      flex-wrap: wrap
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--gt-blue), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      box-shadow: 0 0 20px rgba(29, 111, 239, .4);
+    }
+
+    .brand-name {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      line-height: 1.1
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--text-2);
+      letter-spacing: .08em
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap
+    }
+
+    .score-chip {
+      padding: 6px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(11, 73, 115, .3);
+      background: rgba(11, 73, 115, .1);
+      text-align: center;
+      min-width: 80px
+    }
+
+    .score-chip.opp {
+      border-color: rgba(0, 75, 160, .3);
+      background: rgba(0, 75, 160, .1)
+    }
+
+    .chip-team {
+      font-size: 9px;
+      color: var(--text-2);
+      text-transform: uppercase;
+      letter-spacing: .1em
+    }
+
+    .chip-score {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1;
+      color: #fff
+    }
+
+    .chip-score.gt-color {
+      color: #4eaafc
+    }
+
+    .chip-score.mi-color {
+      color: var(--mi-gold)
+    }
+
+    .vs-badge {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-3)
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 20px;
+      border: 1px solid rgba(57, 255, 20, .3);
+      background: rgba(57, 255, 20, .06);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: .1em
+    }
+
+    /* ── WIN PROB BAR ── */
+    .prob-wrap {
+      padding: 10px 20px 12px
+    }
+
+    .prob-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px
+    }
+
+    .prob-team {
+      font-size: 12px;
+      font-weight: 700
+    }
+
+    .prob-pct {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1
+    }
+
+    .prob-bar-track {
+      height: 14px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, .05);
+      border: 1px solid rgba(255, 255, 255, .06);
+      overflow: hidden;
+      display: flex
+    }
+
+    .prob-bar-gt {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gt-blue), #2371a6);
+      border-radius: 7px 0 0 7px;
+      transition: width .9s cubic-bezier(.4, 0, .2, 1);
+      position: relative;
+      overflow: hidden
+    }
+
+    .prob-bar-mi {
+      height: 100%;
+      background: linear-gradient(90deg, #0a63c9, var(--mi-blue));
+      border-radius: 0 7px 7px 0;
+      transition: width .9s cubic-bezier(.4, 0, .2, 1);
+      margin-left: auto
+    }
+
+    .prob-bar-gt::after,
+    .prob-bar-mi::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .15), transparent);
+      animation: shimmer-bar 2s linear infinite
+    }
+
+    /* ── MAIN LAYOUT ── */
+    #main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 14px;
+      padding: 14px;
+      min-height: 0
+    }
+
+    @media(max-width:900px) {
+      #main {
+        grid-template-columns: 1fr
+      }
+    }
+
+    /* ── FEED ── */
+    #feed-col {
+      grid-row: 1/3;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden
+    }
+
+    #feed-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding: 16px
+    }
+
+    .feed-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-shrink: 0
+    }
+
+    .feed-title {
+      font-size: 13px;
+      font-weight: 700
+    }
+
+    .feed-badge {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: .1em;
+      display: flex;
+      align-items: center;
+      gap: 4px
+    }
+
+    .feed-list {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px
+    }
+
+    .insight-card {
+      border-radius: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid transparent;
+      animation: slideInLeft .4s cubic-bezier(.34, 1.56, .64, 1) forwards
+    }
+
+    .insight-card.TACTICAL {
+      border-left-color: var(--green);
+      background: rgba(57, 255, 20, .05)
+    }
+
+    .insight-card.PREDICTION {
+      border-left-color: var(--cyan);
+      background: rgba(0, 212, 255, .05)
+    }
+
+    .insight-card.MOMENTUM {
+      border-left-color: var(--red);
+      background: rgba(255, 49, 49, .06)
+    }
+
+    .insight-card.WICKET {
+      border-left-color: var(--gold);
+      background: rgba(255, 176, 32, .06)
+    }
+
+    .insight-card.STAT {
+      border-left-color: var(--purple);
+      background: rgba(168, 85, 247, .05)
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: .12em;
+      padding: 2px 7px;
+      border-radius: 20px;
+      margin-bottom: 5px
+    }
+
+    .tag.TACTICAL {
+      background: rgba(57, 255, 20, .15);
+      color: var(--green)
+    }
+
+    .tag.PREDICTION {
+      background: rgba(0, 212, 255, .15);
+      color: var(--cyan)
+    }
+
+    .tag.MOMENTUM {
+      background: rgba(255, 49, 49, .15);
+      color: var(--red)
+    }
+
+    .tag.WICKET {
+      background: rgba(255, 176, 32, .15);
+      color: var(--gold)
+    }
+
+    .tag.STAT {
+      background: rgba(168, 85, 247, .15);
+      color: var(--purple)
+    }
+
+    .insight-text {
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.5;
+      font-weight: 500
+    }
+
+    .insight-time {
+      font-size: 10px;
+      color: var(--text-3);
+      margin-top: 4px
+    }
+
+    /* ── RIGHT COL ── */
+    #right-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow: hidden
+    }
+
+    /* ── STAT TILES ── */
+    #score-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex-shrink: 0
+    }
+
+    @media(max-width:700px) {
+      #score-strip {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    .stat-tile {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .03);
+      border: 1px solid var(--border);
+      text-align: center
+    }
+
+    .tile-label {
+      font-size: 10px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 4px
+    }
+
+    .tile-value {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1
+    }
+
+    .tile-sub {
+      font-size: 10px;
+      color: var(--text-2);
+      margin-top: 3px
+    }
+
+    /* ── BALLS ROW ── */
+    #balls-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, .02);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      flex-shrink: 0
+    }
+
+    .ball-label {
+      font-size: 10px;
+      color: var(--text-3);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      margin-right: 4px;
+      white-space: nowrap
+    }
+
+    .b {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      transition: all .3s ease
+    }
+
+    .b-dot {
+      background: #1a2540;
+      color: #4a6080;
+      border: 1px solid #243050
+    }
+
+    .b-four {
+      background: rgba(29, 111, 239, .22);
+      color: #6ba4ff;
+      border: 1px solid rgba(29, 111, 239, .4)
+    }
+
+    .b-six {
+      background: rgba(255, 176, 32, .22);
+      color: var(--gold);
+      border: 1px solid rgba(255, 176, 32, .4)
+    }
+
+    .b-wicket {
+      background: rgba(255, 49, 49, .22);
+      color: var(--red);
+      border: 1px solid rgba(255, 49, 49, .4)
+    }
+
+    .b-extra {
+      background: rgba(0, 212, 255, .15);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 212, 255, .35)
+    }
+
+    .b-runs {
+      background: rgba(57, 255, 20, .12);
+      color: var(--green);
+      border: 1px solid rgba(57, 255, 20, .3)
+    }
+
+    /* ── IMPACT GRID ── */
+    #impact-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px
+    }
+
+    @media(max-width:900px) {
+      #impact-grid {
+        grid-template-columns: repeat(2, 1fr)
+      }
+    }
+
+    @media(max-width:500px) {
+      #impact-grid {
+        grid-template-columns: 1fr
+      }
+    }
+
+    .gauge-card {
+      padding: 16px;
+      border-radius: 14px;
+      cursor: pointer;
+      transition: transform .2s ease
+    }
+
+    .gauge-card:hover {
+      transform: translateY(-3px)
+    }
+
+    .gauge-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 12px
+    }
+
+    .gauge-icon {
+      font-size: 22px;
+      line-height: 1
+    }
+
+    .gauge-label {
+      font-size: 11px;
+      color: var(--text-2);
+      font-weight: 600;
+      text-align: right;
+      text-transform: uppercase;
+      letter-spacing: .07em
+    }
+
+    .gauge-value {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 42px;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 8px;
+      transition: color .4s ease
+    }
+
+    .gauge-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-bottom: 10px;
+      font-weight: 500
+    }
+
+    .arc-wrap {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      margin-bottom: 4px
+    }
+
+    .arc-svg {
+      overflow: visible
+    }
+
+    .arc-track {
+      fill: none;
+      stroke: rgba(255, 255, 255, .06);
+      stroke-linecap: round
+    }
+
+    .arc-fill {
+      fill: none;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 1s cubic-bezier(.4, 0, .2, 1), stroke .4s ease
+    }
+
+    .bar-track {
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, .06);
+      overflow: hidden;
+      margin-bottom: 6px
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 1s cubic-bezier(.4, 0, .2, 1), background .4s ease
+    }
+
+    .bar-ticks {
+      display: flex;
+      justify-content: space-between
+    }
+
+    .bar-tick {
+      font-size: 9px;
+      color: var(--text-3)
+    }
+
+    /* ── REC CARD ── */
+    #rec-card {
+      padding: 16px;
+      flex-shrink: 0
+    }
+
+    .rec-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px
+    }
+
+    .rec-title {
+      font-size: 13px;
+      font-weight: 700
+    }
+
+    .rec-badge {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 20px;
+      background: rgba(168, 85, 247, .12);
+      border: 1px solid rgba(168, 85, 247, .25);
+      color: var(--purple);
+      letter-spacing: .08em
+    }
+
+    .rec-text {
+      font-size: 12px;
+      color: var(--text-2);
+      line-height: 1.7;
+      font-weight: 400
+    }
+
+    .rec-text strong {
+      color: var(--text);
+      font-weight: 600
+    }
+
+    .rec-conf {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px
+    }
+
+    .rec-conf-bar {
+      flex: 1;
+      height: 3px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, .06);
+      overflow: hidden
+    }
+
+    .rec-conf-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--green), var(--cyan));
+      border-radius: 2px;
+      transition: width 1s ease
+    }
+
+    .rec-conf-label {
+      font-size: 10px;
+      color: var(--text-3);
+      white-space: nowrap
+    }
+
+    /* ── MOMENTUM BANNER ── */
+    #momentum-banner {
+      display: none;
+      margin: 0 14px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 49, 49, .4);
+      background: linear-gradient(135deg, rgba(255, 49, 49, .1), rgba(255, 49, 49, .04));
+      align-items: center;
+      gap: 10px;
+      animation: slideInLeft .35s cubic-bezier(.34, 1.56, .64, 1);
+    }
+
+    #momentum-banner.show {
+      display: flex
+    }
+
+    .banner-main {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--red)
+    }
+
+    .banner-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      margin-top: 2px
+    }
+
+    .banner-live {
+      margin-left: auto;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--red);
+      letter-spacing: .1em;
+      animation: blink 1s ease infinite
+    }
+
+    /* ── STATUS BAR ── */
+    #status-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 6px 20px;
+      background: rgba(0, 0, 0, .4);
+      border-top: 1px solid var(--border);
+      font-size: 10px;
+      color: var(--text-3);
+      flex-wrap: wrap
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 4px
+    }
+
+    .status-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%
+    }
+
+    .latency {
+      margin-left: auto;
+      color: var(--text-2)
+    }
+
+    /* ── MOCK MODE BADGE ── */
+    #mock-badge {
+      position: fixed;
+      bottom: 44px;
+      right: 16px;
+      z-index: 999;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(0, 212, 255, .1);
+      border: 1px solid rgba(0, 212, 255, .3);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: .1em;
+      cursor: pointer;
+    }
+
+    #mock-badge:hover {
+      background: rgba(0, 212, 255, .15)
+    }
+
+    @media(max-width:900px) {
+      #feed-col {
+        grid-row: auto
+      }
+
+      #main {
+        padding: 10px;
+        gap: 10px
+      }
+
+      #feed-card {
+        max-height: 300px
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app">
+
+    <!-- CONNECTION STATUS STRIP -->
+    <div id="conn-strip" class="connecting">
+      <div class="conn-dot pulse"></div>
+      <span id="conn-text">Initializing...</span>
+    </div>
+
+    <!-- STICKY HEADER -->
+    <div id="header">
+      <div class="header-top">
+        <div class="brand">
+          <div class="brand-icon">🏏</div>
+          <div>
+            <div class="brand-name">IPL Command Center</div>
+            <div class="brand-sub" id="welcome-message">Real-Time Cricket Intelligence · 2026</div>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;gap:8px;flex:1;justify-content:center;max-width:340px">
+          <div class="score-chip">
+            <div class="chip-team">MI</div>
+            <div class="chip-score gt-color" id="hdr-score">0/0</div>
+            <div class="chip-team" id="hdr-overs" style="margin-top:2px">0.0 OV</div>
+          </div>
+          <div class="vs-badge">vs</div>
+          <div class="score-chip opp">
+            <div class="chip-team">GT</div>
+            <div class="chip-score mi-color">Batting 2nd</div>
+          </div>
+        </div>
+
+        <div class="header-meta">
+          <div style="text-align:right">
+            <div style="font-size:10px;color:var(--text-3)">Narendra Modi Stadium</div>
+            <div style="font-size:10px;color:var(--text-2)">Ahmedabad · Match 30</div>
+          </div>
+          <div class="status-pill">
+            <span class="live-dot"></span>LIVE
+          </div>
+          <button id="profile-btn"
+            style="background:rgba(0,212,255,0.1); border:1px solid rgba(0,212,255,0.3); color:var(--cyan); padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; cursor:pointer; letter-spacing:0.05em; transition:all 0.3s; margin-right:6px;"
+            onmouseover="this.style.background='rgba(0,212,255,0.2)'"
+            onmouseout="this.style.background='rgba(0,212,255,0.1)'"
+            onclick="document.getElementById('profile-modal').classList.add('show')">PROFILE</button>
+          <button id="logout-btn"
+            style="background:rgba(255,49,49,0.1); border:1px solid rgba(255,49,49,0.3); color:var(--red); padding:4px 10px; border-radius:20px; font-size:11px; font-weight:700; cursor:pointer; letter-spacing:0.05em; transition:all 0.3s;"
+            onmouseover="this.style.background='rgba(255,49,49,0.2)'"
+            onmouseout="this.style.background='rgba(255,49,49,0.1)'">SIGN OUT</button>
+        </div>
+      </div>
+
+      <div class="prob-wrap">
+        <div class="prob-labels">
+          <div>
+            <div class="prob-team" style="color:#4eaafc">🦁 Gujarat Titans</div>
+            <div class="prob-pct" id="prob-gt-pct" style="color:#4eaafc">50%</div>
+          </div>
+          <div style="text-align:center">
+            <div
+              style="font-size:10px;font-weight:600;color:var(--text-3);letter-spacing:.1em;text-transform:uppercase">
+              Win Probability</div>
+            <div style="font-size:10px;color:var(--cyan);font-weight:600;margin-top:2px">⚡ Vertex AI</div>
+          </div>
+          <div style="text-align:right">
+            <div class="prob-team" style="color:var(--mi-gold)">Mumbai Indians 🌪️</div>
+            <div class="prob-pct" id="prob-mi-pct" style="color:var(--mi-gold)">50%</div>
+          </div>
+        </div>
+        <div class="prob-bar-track">
+          <div class="prob-bar-gt" id="prob-bar-gt" style="width:50%"></div>
+          <div class="prob-bar-mi" id="prob-bar-mi" style="width:50%"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOMENTUM BANNER -->
+    <div id="momentum-banner">
+      <div style="font-size:22px">🚨</div>
+      <div>
+        <div class="banner-main" id="banner-main">MOMENTUM SHIFT DETECTED</div>
+        <div class="banner-sub" id="banner-sub">Run rate dropped &gt;20% in last 12 balls</div>
+      </div>
+      <div class="banner-live">ALERT</div>
+    </div>
+
+    <!-- MAIN GRID -->
+    <div id="main">
+
+      <!-- UPCOMING / SYNCING STATE -->
+      <div id="upcoming-state"
+        style="display:none; grid-column: 1 / -1; text-align:center; padding: 60px 40px; background: rgba(0,212,255,0.03); border-radius:16px; border: 1px dashed rgba(0,212,255,0.2);">
+        <div style="font-size:42px; margin-bottom:14px; animation: bounce 2s infinite">⏳</div>
+        <div
+          style="font-size:28px; font-weight:800; font-family:'Barlow Condensed',sans-serif; color:var(--cyan); letter-spacing:0.05em"
+          id="upcoming-title">MATCH STARTS SOON</div>
+        <div style="font-size:13px; color:var(--text-2); margin-top:8px;" id="upcoming-sub">Syncing Live Data...</div>
+      </div>
+
+      <!-- LEFT: AI FEED -->
+      <div id="feed-col">
+        <div class="glass" id="feed-card">
+          <div class="feed-header">
+            <span style="font-size:17px">📡</span>
+            <span class="feed-title">AI Insight Feed</span>
+            <div class="feed-badge">
+              <span class="live-dot" style="width:6px;height:6px"></span>
+              <span id="feed-source">GEMINI 1.5</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;flex-shrink:0">
+            <span class="tag TACTICAL">TACTICAL</span>
+            <span class="tag PREDICTION">PREDICTION</span>
+            <span class="tag MOMENTUM">MOMENTUM</span>
+            <span class="tag WICKET">WICKET</span>
+            <span class="tag STAT">STAT</span>
+          </div>
+          <div class="feed-list" id="feed-list"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT -->
+      <div id="right-col">
+
+        <div id="score-strip">
+          <div class="stat-tile">
+            <div class="tile-label">Run Rate</div>
+            <div class="tile-value glow-green" id="rr-val">8.55</div>
+            <div class="tile-sub">current</div>
+          </div>
+          <div class="stat-tile">
+            <div class="tile-label">Req. RR</div>
+            <div class="tile-value glow-gold" id="rrr-val">—</div>
+            <div class="tile-sub">target chase</div>
+          </div>
+          <div class="stat-tile">
+            <div class="tile-label">Partnership</div>
+            <div class="tile-value glow-cyan" id="part-val">41</div>
+            <div class="tile-sub" id="part-balls">32 balls</div>
+          </div>
+          <div class="stat-tile">
+            <div class="tile-label">Balls Left</div>
+            <div class="tile-value" id="balls-left-val" style="color:var(--text)">33</div>
+            <div class="tile-sub">5.3 overs</div>
+          </div>
+        </div>
+
+        <div id="balls-row">
+          <span class="ball-label">Last 6</span>
+          <div id="balls-container" style="display:flex;gap:6px"></div>
+        </div>
+
+        <div id="impact-grid">
+          <div class="glass gauge-card" id="gauge-orp">
+            <div class="gauge-top">
+              <div class="gauge-icon">⚡</div>
+              <div class="gauge-label">Over Run<br>Probability</div>
+            </div>
+            <div class="gauge-value glow-green" id="orp-val">72</div>
+            <div class="gauge-sub" id="orp-sub">Expected: 10 runs</div>
+            <div class="bar-track">
+              <div class="bar-fill" id="orp-bar"
+                style="width:72%;background:linear-gradient(90deg,var(--green-dim),var(--green))"></div>
+            </div>
+            <div class="bar-ticks"><span class="bar-tick">Low</span><span class="bar-tick">High</span></div>
+          </div>
+
+          <div class="glass gauge-card danger" id="gauge-wt">
+            <div class="gauge-top">
+              <div class="gauge-icon">🎯</div>
+              <div class="gauge-label">Wicket<br>Threat</div>
+            </div>
+            <div class="gauge-value" id="wt-val" style="color:var(--red)">38</div>
+            <div class="gauge-sub" id="wt-sub">Medium risk · 3 balls</div>
+            <div class="arc-wrap">
+              <svg class="arc-svg" width="110" height="65" viewBox="0 0 110 65">
+                <defs>
+                  <filter id="arc-glow">
+                    <feGaussianBlur stdDeviation="2.5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                <path d="M 7 58 A 48 48 0 0 1 103 58" class="arc-track" stroke-width="8" />
+                <path id="wt-arc" d="M 7 58 A 48 48 0 0 1 103 58" class="arc-fill" stroke="var(--red)" stroke-width="8"
+                  filter="url(#arc-glow)" style="stroke-dasharray:150.796;stroke-dashoffset:93.4" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="glass gauge-card info" id="gauge-pi">
+            <div class="gauge-top">
+              <div class="gauge-icon">🔥</div>
+              <div class="gauge-label">Pressure<br>Index</div>
+            </div>
+            <div class="gauge-value glow-cyan" id="pi-val">61</div>
+            <div class="gauge-sub" id="pi-sub">High — Death overs</div>
+            <div class="bar-track">
+              <div class="bar-fill" id="pi-bar" style="width:61%;background:linear-gradient(90deg,var(--cyan),#005f80)">
+              </div>
+            </div>
+            <div class="bar-ticks"><span class="bar-tick">Calm</span><span class="bar-tick">Critical</span></div>
+          </div>
+
+          <div class="glass gauge-card royal" id="gauge-fs">
+            <div class="gauge-top">
+              <div class="gauge-icon">📣</div>
+              <div class="gauge-label">Fan<br>Sentiment</div>
+            </div>
+            <div class="gauge-value" id="fs-val" style="color:var(--purple)">50</div>
+            <div class="gauge-sub" id="fs-sub">Neutral</div>
+            <div class="bar-track">
+              <div class="bar-fill" id="fs-bar"
+                style="width:50%;background:linear-gradient(90deg,#6b28c8,var(--purple))"></div>
+            </div>
+            <div class="bar-ticks"><span class="bar-tick">MI</span><span class="bar-tick">GT</span></div>
+          </div>
+        </div>
+
+        <div class="glass" id="rec-card">
+          <div class="rec-header">
+            <span style="font-size:18px">🧠</span>
+            <span class="rec-title">Gemini Strategic Recommendation</span>
+            <span class="rec-badge">REAL-TIME</span>
+          </div>
+          <div class="rec-text" id="rec-text">
+            Waiting for match to begin... <strong>Vertex AI analysis pending.</strong>
+            Venue historically favors chasing. Ahmedabad pitch is massive;
+            expect bowlers to utilize <strong>Boundary Distance</strong> heavily today.
+          </div>
+          <div class="rec-conf">
+            <div class="rec-conf-bar">
+              <div class="rec-conf-fill" id="rec-conf-fill" style="width:83%"></div>
+            </div>
+            <div class="rec-conf-label">Confidence: <strong id="rec-conf-val" style="color:var(--green)">83%</strong>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div id="status-bar">
+      <div class="status-item"><span class="status-dot" style="background:var(--green)"></span><span>Firebase: <strong
+            id="fb-status" style="color:var(--green)">Checking...</strong></span></div>
+      <div class="status-item"><span class="status-dot" style="background:var(--cyan)"></span><span>Vertex AI: <strong
+            style="color:var(--cyan)">Active</strong></span></div>
+      <div class="status-item"><span class="status-dot" style="background:var(--gold)"></span><span>Gemini 1.5: <strong
+            style="color:var(--gold)">Running</strong></span></div>
+      <div class="status-item"><span class="status-dot" style="background:var(--purple)"></span><span>BigQuery: <strong
+            style="color:var(--purple)">Streaming</strong></span></div>
+      <div class="latency">Latency: <strong id="latency-val" style="color:var(--green)">~118ms</strong> · <span
+          id="data-source-label">Mock Engine</span></div>
+    </div>
+
+    <!-- Mock mode badge (hidden when Firebase is live) -->
+    <div id="mock-badge" title="Running in simulation mode. Add Firebase credentials to go live.">
+      🔄 MOCK MODE — Click to learn more
+    </div>
+
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════
+     MAIN APPLICATION SCRIPT (ES Module)
+     Handles: Firebase OR Mock fallback, all DOM rendering
+     ══════════════════════════════════════════════════════ -->
+  <script type="module">
+    /* ───────────────────────────────────────────────────────────
+       UTILITIES
+    ─────────────────────────────────────────────────────────── */
+    const $ = id => document.getElementById(id);
+    const rnd = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const flt = (a, b) => +(Math.random() * (b - a) + a).toFixed(2);
+    const pick = arr => arr[rnd(0, arr.length - 1)];
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    function setVal(id, val) {
+      const el = $(id); if (!el) return;
+      el.classList.remove('tick');
+      void el.offsetWidth;
+      el.textContent = val;
+      el.classList.add('tick');
+    }
+
+    function setBar(id, pct, color) {
+      const el = $(id); if (!el) return;
+      el.style.width = clamp(pct, 0, 100) + '%';
+      if (color) el.style.background = color;
+    }
+
+    function updateArc(pct) {
+      const TOTAL = 150.796;
+      const offset = TOTAL * (1 - clamp(pct, 0, 100) / 100);
+      const arcEl = $('wt-arc'); if (!arcEl) return;
+      arcEl.style.strokeDashoffset = offset;
+      arcEl.style.stroke = pct < 35 ? 'var(--green)' : pct < 65 ? 'var(--gold)' : 'var(--red)';
+    }
+
+    /* ───────────────────────────────────────────────────────────
+       CONNECTION STATUS COMPONENT
+       Mirrors React's ConnectionStatusIndicator component
+    ─────────────────────────────────────────────────────────── */
+    function setConnectionStatus(status) {
+      const strip = $('conn-strip');
+      const text = $('conn-text');
+      const fbSt = $('fb-status');
+      const srcLbl = $('data-source-label');
+
+      strip.className = status;
+      const msgs = {
+        synced: ['🔥 Firebase Synced — Live Firestore stream active', 'Connected', 'Firebase Firestore'],
+        offline: ['⚠️ Offline — Showing cached data', 'Offline', 'Cached Data'],
+        connecting: ['🔄 Connecting to Firebase...', 'Connecting...', 'Firebase'],
+        mock: ['🔄 Mock Engine Active — Add Firebase credentials to go live', 'Mock Mode', 'Mock Engine'],
+      };
+      const [connText, fbText, srcText] = msgs[status] || msgs.mock;
+      text.textContent = connText;
+      fbSt.textContent = fbText;
+      srcLbl.textContent = srcText;
+
+      fbSt.style.color = status === 'synced' ? 'var(--green)' : status === 'offline' ? 'var(--red)' : 'var(--gold)';
+    }
+
+    /* ───────────────────────────────────────────────────────────
+       DOM RENDER (shared by Firebase and Mock paths)
+    ─────────────────────────────────────────────────────────── */
+    function renderState(s) {
+      // Graceful Degradation / Upcoming logic
+      if (s.status === 'Upcoming' || !s.updatedAt) {
+        const feedCol = $('feed-col');
+        const rightCol = $('right-col');
+        const upcomingEl = $('upcoming-state');
+        if (feedCol && rightCol && upcomingEl) {
+          feedCol.style.display = 'none';
+          rightCol.style.display = 'none';
+          upcomingEl.style.display = 'block';
+          $('upcoming-title').textContent = (!s.updatedAt) ? 'SYNCING LIVE DATA...' : 'MATCH STARTS SOON';
+          $('upcoming-sub').textContent = (!s.updatedAt) ? 'Establishing Firestore connection stream.' : 'Toss evaluation pending. Teams finishing warmups.';
+        }
+        return; // Abort full render until match goes live
+      } else {
+        // Ensure layout is restored once Live
+        if ($('feed-col')) $('feed-col').style.display = 'flex';
+        if ($('right-col')) $('right-col').style.display = 'flex';
+        if ($('upcoming-state')) $('upcoming-state').style.display = 'none';
+      }
+
+      // Header
+      $('hdr-score').textContent = `${s.score}/${s.wickets}`;
+      $('hdr-overs').textContent = `${s.overs} OV`;
+
+      // Win prob
+      $('prob-bar-gt').style.width = s.winProbGT + '%';
+      $('prob-bar-mi').style.width = s.winProbLSG + '%';  // Using same var for simplicity, mapping to MI element
+      $('prob-gt-pct').textContent = s.winProbGT + '%';
+      $('prob-mi-pct').textContent = s.winProbLSG + '%';
+
+      // Stat tiles
+      setVal('rr-val', s.runRate.toFixed ? s.runRate.toFixed(2) : s.runRate);
+      setVal('part-val', s.partnership);
+      setVal('balls-left-val', 120 - (s.balls || 0));
+      $('part-balls').textContent = `${s.partnershipBalls} balls`;
+
+      // Required Run Rate (RRR) Helper
+      const targetScore = s.target || 215;
+      let rrrText = '—';
+      const ballsLeft = 120 - (s.balls || 0);
+
+      if (s.balls === 0 || s.balls === undefined) {
+        rrrText = '0.00';
+      } else if (ballsLeft <= 0) {
+        rrrText = 'Match Ended';
+      } else if (targetScore > 0) {
+        const runsNeeded = targetScore - s.score;
+        rrrText = runsNeeded <= 0 ? 'Match Ended' : ((runsNeeded / ballsLeft) * 6).toFixed(2);
+      }
+      setVal('rrr-val', rrrText);
+
+      // Last balls
+      renderBalls(s.lastBalls || []);
+
+      // Impact gauges
+      setVal('orp-val', s.orpScore);
+      setVal('wt-val', s.wicketThreat);
+      setVal('pi-val', s.pressureIndex);
+      setVal('fs-val', s.fanSentiment);
+
+      $('orp-sub').textContent = `Expected: ${Math.round((s.orpScore || 50) / 10)} runs`;
+      $('wt-sub').textContent = (s.wicketThreat || 25) < 35 ? 'Low risk · monitor' : (s.wicketThreat || 25) < 65 ? 'Medium risk · 3 balls' : '⚠️ High — bowling change?';
+      $('pi-sub').textContent = (s.pressureIndex || 40) < 40 ? 'Low pressure' : 'High segment';
+      $('fs-sub').textContent = (s.fanSentiment || 60) > 60 ? '🦁 GT fans louder' : (s.fanSentiment || 60) < 40 ? '🌪️ MI chants' : 'Neutral';
+
+      const orpC = (s.orpScore || 50) > 65 ? 'linear-gradient(90deg,#25c40d,var(--green))' : (s.orpScore || 50) > 40 ? 'linear-gradient(90deg,#a06000,var(--gold))' : 'linear-gradient(90deg,#cc2020,var(--red))';
+      setBar('orp-bar', s.orpScore, orpC);
+      setBar('pi-bar', s.pressureIndex);
+      setBar('fs-bar', s.fanSentiment);
+      updateArc(s.wicketThreat);
+
+      $('gauge-wt').querySelector('.gauge-value').style.color =
+        (s.wicketThreat || 25) < 35 ? 'var(--green)' : (s.wicketThreat || 25) < 65 ? 'var(--gold)' : 'var(--red)';
+
+      // Latency display
+      const now = Date.now();
+      if (s.updatedAt) {
+        const lag = Math.round((now - new Date(s.updatedAt).getTime()));
+        $('latency-val').textContent = lag < 5000 ? `~${lag}ms` : '>5s (stale)';
+      }
+    }
+
+    function renderNudges(nudges) {
+      const feedList = $('feed-list'); if (!feedList) return;
+      while (feedList.children.length > 15) feedList.removeChild(feedList.lastChild);
+
+      nudges.slice(0, 3).forEach(n => {
+        const card = document.createElement('div');
+        card.className = `insight-card ${n.category}`;
+        const t = n.timestamp ? new Date(n.timestamp).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        card.innerHTML = `
+      <span class="tag ${n.category}">${n.category}</span>
+      <div class="insight-text">${n.icon || '📊'} ${n.text}</div>
+      <div class="insight-time">${t}${n.confidence ? ` · ${n.confidence}% confidence` : ''}</div>
+    `;
+        feedList.insertBefore(card, feedList.firstChild);
+      });
+    }
+
+    function renderBalls(balls) {
+      const c = $('balls-container'); if (!c) return;
+      c.innerHTML = '';
+      balls.forEach(b => {
+        const d = document.createElement('div');
+        d.className = 'b ' + ({ W: 'b-wicket', '4': 'b-four', '6': 'b-six', E: 'b-extra', '·': 'b-dot' }[b] || 'b-runs');
+        d.textContent = b; c.appendChild(d);
+      });
+    }
+
+    let bannerTimer = null;
+    function showMomentumBanner(msg, sub) {
+      $('banner-main').textContent = msg;
+      $('banner-sub').textContent = sub;
+      $('momentum-banner').classList.add('show');
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => $('momentum-banner').classList.remove('show'), 5500);
+    }
+
+    /* ───────────────────────────────────────────────────────────
+       FIREBASE PATH
+       FIREBASE HOOK: This block runs when credentials are set
+    ─────────────────────────────────────────────────────────── */
+    async function startFirebase() {
+      try {
+        // Dynamically import Firebase to check Auth State
+        const { auth, onAuthStateChanged, signOut, getDoc, setDoc, doc, db, updateProfile, storage, storageRef, uploadBytes, getDownloadURL } = await import('./src/lib/firebase.js');
+
+        // Global Logout Hook
+        window.handleLogout = async () => {
+          try {
+            await signOut(auth);
+            localStorage.clear();
+            window.location.replace('auth.html');
+          } catch (err) {
+            console.error("Sign out error", err);
+          }
+        };
+
+        const logoutBtn = document.getElementById('logout-btn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', window.handleLogout);
+        }
+
+        let activeUser = null;
+
+        onAuthStateChanged(auth, async (user) => {
+          if (!user) {
+            window.location.replace('auth.html');
+            return;
+          }
+
+          // User is verified, display greeting
+          activeUser = user;
+          const docEl = document.getElementById('welcome-message');
+
+          const renderHeaderAvatar = () => {
+            if (!docEl) return;
+            const avHTML = user.photoURL
+              ? `<img src="${user.photoURL}" style="width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;border:1px solid var(--cyan)">`
+              : ``;
+            docEl.innerHTML = `${avHTML}Welcome back, <strong style="color:var(--cyan)">${user.displayName || 'Commander'}</strong> · Security Cleared`;
+          };
+          renderHeaderAvatar();
+
+          // Dynamically import MatchContext for realtime listener
+          const ctx = await import('./src/context/matchContext.js');
+
+          // Populate Profile Modal with user doc
+          try {
+            const userDoc = await getDoc(doc(db, 'users', user.uid));
+
+            const updateModalAvatar = () => {
+              const avObj = document.getElementById('modal-av');
+              if (user.photoURL) {
+                avObj.style.backgroundImage = `url('${user.photoURL}')`;
+                avObj.textContent = '';
+              } else {
+                avObj.style.backgroundImage = 'none';
+                avObj.textContent = (user.displayName || 'C').charAt(0).toUpperCase();
+              }
+            };
+            updateModalAvatar();
+
+            $('modal-email').textContent = user.email;
+            $('edit-name').value = user.displayName || '';
+
+            if (userDoc.exists()) {
+              const ud = userDoc.data();
+              if (ud.clearanceLevel) $('modal-clearance').textContent = ud.clearanceLevel;
+              if (ud.favoriteTeam) $('edit-team').value = ud.favoriteTeam;
+            }
+
+            // Profile Form Logic
+            const dpInput = document.getElementById('dp-upload');
+            let selectedFile = null;
+
+            document.getElementById('prof-avatar-wrap').addEventListener('click', () => dpInput.click());
+
+            dpInput.addEventListener('change', (e) => {
+              if (e.target.files && e.target.files[0]) {
+                const f = e.target.files[0];
+                if (f.size > 2 * 1024 * 1024) { alert("File exceeds 2MB"); return; }
+                if (!f.type.match('image.*')) { alert("Only images allowed"); return; }
+                selectedFile = f;
+                const reader = new FileReader();
+                reader.onload = (re) => {
+                  document.getElementById('modal-av').style.backgroundImage = `url('${re.target.result}')`;
+                  document.getElementById('modal-av').textContent = '';
+                };
+                reader.readAsDataURL(f);
+              }
+            });
+
+            document.getElementById('save-prof-btn').addEventListener('click', async () => {
+              const btn = document.getElementById('save-prof-btn');
+              btn.innerHTML = 'Saving...'; btn.disabled = true;
+
+              try {
+                let newPhotoURL = user.photoURL;
+                if (selectedFile) {
+                  const avatarRef = storageRef(storage, `profiles/${user.uid}/avatar_${Date.now()}`);
+                  await uploadBytes(avatarRef, selectedFile);
+                  newPhotoURL = await getDownloadURL(avatarRef);
+                }
+
+                const newName = $('edit-name').value;
+                const newTeam = $('edit-team').value;
+
+                await updateProfile(user, { displayName: newName, photoURL: newPhotoURL });
+                await setDoc(doc(db, 'users', user.uid), { favoriteTeam: newTeam }, { merge: true });
+
+                renderHeaderAvatar();
+                alert('Profile Updated Successfully!');
+              } catch (err) {
+                alert('Error updating profile: ' + err.message);
+              }
+
+              btn.innerHTML = 'Save Changes'; btn.disabled = false;
+            });
+
+          } catch (e) { console.log("[App] Optional profile fetch skipped.", e); }
+
+          ctx.startListeners();
+
+          ctx.useConnectionStatus(status => setConnectionStatus(status));
+
+          ctx.useLiveMatch(state => {
+            renderState(state);
+          });
+
+          ctx.useNudges(nudges => {
+            renderNudges(nudges);
+          });
+
+          $('mock-badge').style.display = 'none';
+          $('feed-source').textContent = 'FIRESTORE LIVE';
+          console.log('[App] Firebase Firestore listeners active ✓');
+        });
+
+      } catch (err) {
+        console.warn('[App] Firebase init failed, falling back to mock:', err.message);
+        startMock();
+      }
+    }
+
+    /* ───────────────────────────────────────────────────────────
+       MOCK DATA ENGINE (fallback when no Firebase credentials)
+       FIREBASE HOOK: Replace setInterval with onSnapshot callbacks
+    ─────────────────────────────────────────────────────────── */
+    const INSIGHTS_POOL = [
+      { category: 'TACTICAL', icon: '💡', text: 'Bring in Rashid Khan — off-spin dominates this end. Batter averages 12 against drift-in.', confidence: 87 },
+      { category: 'TACTICAL', icon: '💡', text: 'Fielding tweak: Move deep square leg to cow corner — 68% of shots going there.', confidence: 79 },
+      { category: 'TACTICAL', icon: '💡', text: 'Switch to yorkers — batter has weak bottom-hand technique vs low full balls.', confidence: 82 },
+      { category: 'PREDICTION', icon: '🔮', text: `Vertex AI: 73% chance of 8+ runs this over — batter in "zone" mode (SR 165 last 15 balls).`, confidence: 73 },
+      { category: 'PREDICTION', icon: '🔮', text: `Venue Par Score: ${rnd(168, 192)} — GT currently ${rnd(3, 12)} ahead of par.`, confidence: 91 },
+      { category: 'MOMENTUM', icon: '🚨', text: 'Momentum swing! GT RR climbed from 7.2 → 10.8 in last 3 overs. LSG struggling.', confidence: 88 },
+      { category: 'MOMENTUM', icon: '🚨', text: 'Partnership of 41 growing dangerous — bowling change advised.', confidence: 76 },
+      { category: 'WICKET', icon: '🎯', text: `Wicket probability next 3 balls: ${rnd(52, 78)}% — spinner in rhythm, batter unsettled.`, confidence: 81 },
+      { category: 'STAT', icon: '📊', text: `Death over avg at venue: RR ${flt(9.2, 12.4)} — expect acceleration in overs 17-20.`, confidence: 94 },
+    ];
+
+    const RECS = [
+      'Gill is looking dangerous. <strong>Use Bumrah early.</strong> Ahmedabad pitch is massive; rely on slower bouncers utilizing long boundaries.',
+      'Match starting soon. <strong>Key Battle:</strong> Rashid Khan vs MI middle order. Keep boundary riders active.',
+    ];
+
+    let mockState = {
+      score: 0, wickets: 0, balls: 0, overs: 0.0, runRate: 0,
+      reqRunRate: 0, partnership: 0, partnershipBalls: 0,
+      lastBalls: ['·', '·', '·', '·', '·', '·'],
+      winProbGT: 50, winProbLSG: 50,
+      orpScore: 50, wicketThreat: 25, pressureIndex: 30, fanSentiment: 50,
+      momentumWindow: [],
+      status: 'Live', // Required for UI check bypass
+      updatedAt: new Date(),
+    };
+
+    function checkMomentum(w) {
+      if (w.length < 12) return false;
+      const prev = w.slice(0, 6).reduce((a, b) => a + b, 0) / 6;
+      const cur = w.slice(-6).reduce((a, b) => a + b, 0) / 6;
+      return prev > 0 && (prev - cur) / prev > 0.2;
+    }
+
+    function addMockInsight(ins) {
+      renderNudges([{ ...ins, timestamp: new Date() }]);
+    }
+
+    function mockTick() {
+      const isWkt = Math.random() < 0.063;
+      const isFour = !isWkt && Math.random() < 0.14;
+      const isSix = !isWkt && !isFour && Math.random() < 0.08;
+      const isExtra = !isWkt && !isFour && !isSix && Math.random() < 0.06;
+      const runs = isWkt ? 0 : isFour ? 4 : isSix ? 6 : isExtra ? rnd(1, 2) : rnd(0, 3);
+
+      mockState.balls++;
+      mockState.score += runs + (isExtra ? 1 : 0);
+      mockState.wickets += isWkt ? 1 : 0;
+      const of = Math.floor(mockState.balls / 6);
+      const bm = mockState.balls % 6;
+      mockState.overs = +(of + bm / 10).toFixed(1);
+      const od = of + bm / 6;
+      mockState.runRate = od > 0 ? +(mockState.score / od).toFixed(2) : 0;
+      mockState.partnership = isWkt ? 0 : mockState.partnership + runs;
+      mockState.partnershipBalls = isWkt ? 0 : mockState.partnershipBalls + 1;
+
+      const lbl = isWkt ? 'W' : isSix ? '6' : isFour ? '4' : isExtra ? 'E' : runs > 0 ? String(runs) : '·';
+      mockState.lastBalls = [...mockState.lastBalls.slice(-5), lbl];
+
+      mockState.winProbGT = clamp(mockState.winProbGT + rnd(-5, 5), 15, 85);
+      mockState.winProbLSG = 100 - mockState.winProbGT;
+      mockState.orpScore = clamp(mockState.orpScore + rnd(-8, 8), 20, 95);
+      mockState.wicketThreat = clamp(mockState.wicketThreat + rnd(-10, 10), 12, 88);
+      mockState.pressureIndex = clamp(mockState.pressureIndex + rnd(-6, 6), 20, 95);
+      mockState.fanSentiment = clamp(mockState.fanSentiment + rnd(-5, 5), 25, 95);
+      mockState.updatedAt = new Date();
+
+      mockState.momentumWindow.push(runs);
+      if (mockState.momentumWindow.length > 12) mockState.momentumWindow.shift();
+
+      renderState(mockState);
+
+      if (Math.random() < 0.28) addMockInsight(pick(INSIGHTS_POOL));
+
+      if (checkMomentum(mockState.momentumWindow) && Math.random() < 0.22) {
+        showMomentumBanner('🚨 MOMENTUM SHIFT DETECTED', `RPO collapsed ${flt(9, 12)} → ${flt(5, 8)} in last 12 balls`);
+        addMockInsight({ category: 'MOMENTUM', icon: '🚨', text: `Momentum alert! Expected RPO collapsed in last 12 balls. Advantage shifting.`, confidence: 85 });
+      }
+
+      if (isWkt) {
+        addMockInsight({ category: 'WICKET', icon: '🎯', text: `WICKET! New batter under pressure — ${120 - mockState.balls} balls remaining.`, confidence: 99 });
+        ['gauge-wt', 'gauge-pi'].forEach(id => {
+          const el = $(id); el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+        });
+      }
+
+      if (Math.random() < 0.16) {
+        $('rec-text').innerHTML = pick(RECS);
+        const conf = rnd(70, 94);
+        $('rec-conf-fill').style.width = conf + '%';
+        $('rec-conf-val').textContent = conf + '%';
+      }
+    }
+
+    function startMock() {
+      setConnectionStatus('mock');
+      // FIREBASE HOOK: replace this interval with:
+      // onSnapshot(liveStatsRef, snap => renderState(snap.data()))
+      // onSnapshot(nudgesQuery, snap => renderNudges(snap.docs.map(d=>d.data())))
+      setInterval(mockTick, 3500);
+      $('mock-badge').style.display = 'block';
+      $('feed-source').textContent = 'MOCK ENGINE';
+
+      // Seed feed
+      [{ category: 'STAT', icon: '📊', text: 'NM Stadium — Toss at 7:00 PM. Expect a belter.', confidence: 95 },
+      { category: 'TACTICAL', icon: '💡', text: 'Ahmedabad boundary distances: long straight, force batters to hit there.', confidence: 83 },
+      { category: 'PREDICTION', icon: '🔮', text: 'Vertex AI: MI has a 54% historical win rate at NM Stadium.', confidence: 91 },
+      ].reverse().forEach(ins => addMockInsight(ins));
+
+      renderBalls(mockState.lastBalls);
+      updateArc(mockState.wicketThreat);
+    }
+
+    /* ───────────────────────────────────────────────────────────
+       BOOTSTRAP — decide Firebase or Mock
+    ─────────────────────────────────────────────────────────── */
+    if (window.__FIREBASE_ENABLED__) {
+      setConnectionStatus('connecting');
+      startFirebase();
+    } else {
+      startMock();
+    }
+
+    // Mock badge click handler
+    $('mock-badge').addEventListener('click', () => {
+      alert('📋 Mock Mode — To go live:\n\n1. Open index.html\n2. Fill in window.__ENV__ at the top with your Firebase credentials\n3. Refresh the page\n\nSee README.md for full setup steps.');
+    });
+
+  </script>
+
+  <!-- Profile Modal -->
+  <div id="profile-modal">
+    <div class="prof-card">
+      <button class="prof-close" onclick="document.getElementById('profile-modal').classList.remove('show')">×</button>
+
+      <input type="file" id="dp-upload" accept="image/png, image/jpeg, image/webp" style="display:none">
+
+      <div class="prof-avatar-wrap" id="prof-avatar-wrap">
+        <div class="prof-avatar" id="modal-av">C</div>
+        <div class="prof-avatar-hover">Change<br>Photo</div>
+      </div>
+
+      <div style="font-size:12px;color:var(--text-2);margin-bottom:20px;text-align:center" id="modal-email">Establishing
+        secure link...</div>
+
+      <div class="prof-label">Account Name</div>
+      <input type="text" class="prof-input" id="edit-name" placeholder="E.g. Kartik Shah">
+
+      <div class="prof-label">Favorite Team</div>
+      <select class="prof-input" id="edit-team">
+        <option>Gujarat Titans</option>
+        <option>Mumbai Indians</option>
+        <option>Chennai Super Kings</option>
+        <option>Royal Challengers Bangalore</option>
+      </select>
+
+      <div class="prof-label">Clearance Level</div>
+      <div style="font-size:14px;color:var(--cyan);font-weight:800;margin-bottom:20px;" id="modal-clearance">Analyst
+      </div>
+
+      <button id="save-prof-btn"
+        style="width:100%; background:linear-gradient(135deg,var(--cyan),#0077ff); color:#fff; padding:12px; border-radius:10px; font-weight:700; border:none; cursor:pointer;">Save
+        Changes</button>
+    </div>
+  </div>
+
+</body>
+
+</html>

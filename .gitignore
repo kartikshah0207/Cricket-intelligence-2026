@@ -1,0 +1,20 @@
+# .gitignore — IPL Command Center
+
+# Environment variables — NEVER commit Firebase credentials
+.env.local
+.env*.local
+*.env
+
+# Node (if you later add a build step)
+node_modules/
+dist/
+.next/
+.vercel/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/settings.json
+*.swp

@@ -1,0 +1,28 @@
+[debug] [2026-04-20T09:24:19.926Z] ----------------------------------------------------------------------
+[debug] [2026-04-20T09:24:19.935Z] Command:       C:\Program Files\nodejs\node.exe C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\lib\bin\firebase.js use --add
+[debug] [2026-04-20T09:24:19.936Z] CLI Version:   15.15.0
+[debug] [2026-04-20T09:24:19.936Z] Platform:      win32
+[debug] [2026-04-20T09:24:19.936Z] Node Version:  v24.11.1
+[debug] [2026-04-20T09:24:19.937Z] Time:          Mon Apr 20 2026 14:54:19 GMT+0530 (India Standard Time)
+[debug] [2026-04-20T09:24:19.937Z] ----------------------------------------------------------------------
+[debug] 
+[debug] [2026-04-20T09:24:20.308Z] > command requires scopes: ["email","openid","https://www.googleapis.com/auth/cloudplatformprojects.readonly","https://www.googleapis.com/auth/firebase","https://www.googleapis.com/auth/cloud-platform"]
+[debug] [2026-04-20T09:24:20.309Z] > authorizing via signed-in user (kartikshah0207@gmail.com)
+[debug] [2026-04-20T09:24:20.311Z] Checked if tokens are valid: true, expires at: 1776679631234
+[debug] [2026-04-20T09:24:20.311Z] Checked if tokens are valid: true, expires at: 1776679631234
+[debug] [2026-04-20T09:24:20.313Z] >>> [apiv2][query] GET https://firebase.googleapis.com/v1beta1/projects pageSize=1000
+[debug] [2026-04-20T09:24:22.043Z] <<< [apiv2][status] GET https://firebase.googleapis.com/v1beta1/projects 200
+[debug] [2026-04-20T09:24:22.044Z] <<< [apiv2][body] GET https://firebase.googleapis.com/v1beta1/projects [omitted]
+[debug] [2026-04-20T09:24:22.064Z] ValidationError: [select prompt] No selectable choices. All choices are disabled.
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\select\dist\commonjs\index.js:67:19
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\use-memo.js:11:27
+    at withPointer (C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\hook-engine.js:79:25)
+    at useMemo (C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\use-memo.js:6:45)
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\select\dist\commonjs\index.js:63:39
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\create-prompt.js:120:38
+    at store.handleChange (C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\hook-engine.js:31:17)
+    at cycle (C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\hook-engine.js:33:19)
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\create-prompt.js:118:13
+    at C:\Users\dell\AppData\Roaming\npm\node_modules\firebase-tools\node_modules\@inquirer\core\dist\commonjs\lib\hook-engine.js:35:16
+[error] 
+[error] Error: An unexpected error has occurred.

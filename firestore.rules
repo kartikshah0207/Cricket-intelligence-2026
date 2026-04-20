@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── MATCHES (static metadata) ──────────────────────────────────────────
+    // Anyone can read match info (public fans, the dashboard).
+    // Only the Admin SDK (Cloud Functions / GCP backend) can write.
+    match /matches/{matchId} {
+      allow read:  if true;
+      allow write: if false;  // Writes only via Admin SDK
+
+      // ── LIVE STATS sub-collection ────────────────────────────────────────
+      // Real-time score, win probability, RR, gauges etc.
+      // Reads are public. Writes locked to backend service account.
+      match /live_stats/{statDoc} {
+        allow read:  if true;
+        allow write: if false;
+      }
+
+      // ── NUDGES sub-collection ────────────────────────────────────────────
+      // AI-generated tactical nudges, ordered by timestamp.
+      // Public reads, backend-only writes.
+      match /nudges/{nudgeId} {
+        allow read:  if true;
+        allow write: if false;
+      }
+    }
+
+    // ── FAN CHEERS (optional) ────────────────────────────────────────────
+    // Authenticated fans can write cheers; anyone can read the aggregate.
+    // Firebase App Check enforces only YOUR app can write (prevents bot spam).
+    match /cheers/{cheerDoc} {
+      allow read:  if true;
+      allow write: if request.auth != null;  // Must be signed in
+    }
+
+    // ── DENY ALL ELSE ────────────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

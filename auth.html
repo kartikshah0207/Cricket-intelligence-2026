@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Authentication — IPL Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Barlow+Condensed:wght@500;600;700;800;900&display=swap"
+    rel="stylesheet" />
+
+  <script>
+    // Ensure the environment is set properly before loading the modular SDKs
+    window.__ENV__ = {
+      FIREBASE_API_KEY: 'YOUR_API_KEY_HERE',
+      FIREBASE_AUTH_DOMAIN: 'YOUR_AUTH_DOMAIN_HERE',
+      FIREBASE_PROJECT_ID: 'YOUR_PROJECT_ID_HERE',
+      FIREBASE_STORAGE_BUCKET: 'YOUR_STORAGE_BUCKET_HERE',
+      FIREBASE_MESSAGING_SENDER_ID: 'YOUR_MESSAGING_SENDER_ID_HERE',
+      FIREBASE_APP_ID: 'YOUR_APP_ID_HERE',
+      MATCH_ID: 'ipl_2026_match_30',
+    };
+  </script>
+
+  <style>
+    /* ── RESET & THEME CARRIED FROM DASHBOARD ── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --border: rgba(255, 255, 255, 0.08);
+      --cyan: #00D4FF;
+      --green: #39FF14;
+      --text: #F1F5F9;
+      --text-2: #94A3B8;
+      --text-3: #475569;
+      --gt-blue: #0B4973;
+    }
+
+    html,
+    body {
+      height: 100%;
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* Animated Global Background Glow */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 60% at 50% 50%, rgba(0, 212, 255, .05) 0%, transparent 100%),
+        radial-gradient(ellipse 40% 40% at 50% 110%, rgba(57, 255, 20, .05) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── AUTH LAYOUT ── */
+    .auth-wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    /* ── AI-PULSING GLOW BACKDROP ── */
+    .ai-glow-ring {
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: rgba(0, 212, 255, .1);
+      border-radius: 50%;
+      filter: blur(80px);
+      animation: pulse-glow 6s infinite alternate ease-in-out;
+      z-index: -1;
+    }
+
+    @keyframes pulse-glow {
+      0% {
+        transform: scale(0.8);
+        opacity: 0.5;
+        background: rgba(0, 212, 255, .05);
+      }
+
+      100% {
+        transform: scale(1.2);
+        opacity: 1;
+        background: rgba(57, 255, 20, .1);
+      }
+    }
+
+    /* ── GLASS CARD ── */
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: rgba(17, 17, 24, 0.75);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border-radius: 24px;
+      padding: 40px 30px;
+      transition: border-color .4s ease, box-shadow .4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .auth-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(255, 255, 255, .04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .auth-card:hover {
+      border-color: rgba(0, 212, 255, .3);
+      box-shadow: 0 0 40px rgba(0, 212, 255, .08), 0 10px 40px rgba(0, 0, 0, .6);
+    }
+
+    /* ── BRAND HEADER ── */
+    .brand-icon {
+      width: 50px;
+      height: 50px;
+      border-radius: 14px;
+      margin: 0 auto 16px;
+      background: linear-gradient(135deg, var(--gt-blue), var(--cyan));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 0 24px rgba(0, 212, 255, .4);
+    }
+
+    .auth-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    .auth-sub {
+      font-size: 13px;
+      color: var(--text-2);
+      text-align: center;
+      margin-top: 6px;
+      margin-bottom: 30px;
+    }
+
+    /* ── TOGGLE TABS ── */
+    .auth-tabs {
+      display: flex;
+      background: rgba(255, 255, 255, .03);
+      border-radius: 12px;
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-3);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all .3s ease;
+      border: none;
+      background: transparent;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-2)
+    }
+
+    .tab-btn.active {
+      background: rgba(255, 255, 255, .06);
+      color: var(--text);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .2);
+    }
+
+    /* ── INPUTS ── */
+    .input-group {
+      margin-bottom: 16px;
+    }
+
+    .input-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-2);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .input-field {
+      width: 100%;
+      background: rgba(0, 0, 0, .3);
+      border: 1px solid rgba(255, 255, 255, .1);
+      padding: 12px 16px;
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      transition: all .3s ease;
+      outline: none;
+    }
+
+    .input-field:focus {
+      border-color: var(--cyan);
+      background: rgba(0, 212, 255, .02);
+      box-shadow: 0 0 0 4px rgba(0, 212, 255, .1);
+    }
+
+    /* ── BUTTONS ── */
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, var(--cyan), #0077ff);
+      color: #fff;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all .3s ease;
+      font-family: 'Inter', sans-serif;
+      margin-top: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 212, 255, .3);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 24px 0;
+      color: var(--text-3);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .btn-google {
+      width: 100%;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .15);
+      background: rgba(255, 255, 255, .02);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all .3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-google:hover {
+      background: rgba(255, 255, 255, .05);
+      border-color: rgba(255, 255, 255, .2);
+    }
+
+    .auth-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+
+    .auth-link {
+      color: var(--cyan);
+      text-decoration: none;
+      font-weight: 600;
+      transition: color .3s;
+    }
+
+    .auth-link:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
+    /* ── TOAST MESSAGES ── */
+    #toast {
+      display: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      text-align: center;
+      animation: fadeIn 0.3s ease forwards;
+    }
+
+    #toast.error {
+      background: rgba(255, 49, 49, .1);
+      border: 1px solid rgba(255, 49, 49, .3);
+      color: var(--red);
+    }
+
+    #toast.success {
+      background: rgba(57, 255, 20, .1);
+      border: 1px solid rgba(57, 255, 20, .3);
+      color: var(--green);
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="auth-wrapper">
+    <div class="ai-glow-ring"></div>
+
+    <div class="auth-card">
+      <div class="brand-icon">🏏</div>
+      <div class="auth-title">Vertex Command</div>
+      <div class="auth-sub">AI-Powered Cricket Intelligence</div>
+
+      <div id="toast"></div>
+
+      <div class="auth-tabs">
+        <button type="button" class="tab-btn active" id="tab-login">Login</button>
+        <button type="button" class="tab-btn" id="tab-register">Sign Up</button>
+      </div>
+
+      <form id="auth-form">
+        <div class="input-group" id="name-group" style="display:none;">
+          <label class="input-label">Full Name</label>
+          <input type="text" id="name-field" class="input-field" placeholder="Kartik Shah" />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Email Address</label>
+          <input type="email" id="email-field" class="input-field" placeholder="user@gmail.com" required />
+        </div>
+
+        <div class="input-group">
+          <label class="input-label">Security Key (Password)</label>
+          <input type="password" id="pass-field" class="input-field" placeholder="••••••••" required />
+        </div>
+
+        <button type="submit" class="btn-primary" id="submit-btn" onclick="login()">
+          <span class="live-dot" style="display:none;width:6px;height:6px;margin-right:2px;" id="btn-spin"></span>
+          Login
+        </button>
+
+      </form>
+
+      <div class="ivider">Or Authenticate With</div>
+
+      <button type="button" class="btn-google" id="google-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24">
+          <path
+            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+            fill="#4285F4" />
+          <path
+            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+            fill="#34A853" />
+          <path
+            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+            fill="#FBBC05" />
+          <path
+            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+            fill="#EA4335" />
+        </svg>
+        Google Identity
+      </button>
+
+      <div class="auth-footer" id="forgot-link-container">
+        <a href="#" class="auth-link" id="reset-btn">Forgot Password?</a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function login() {
+      window.location.href = "index.html"; // next page
+    }
+  </script>
+
+  <script type="module">
+    import {
+      db, auth, googleProvider,
+      doc,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithPopup,
+      onAuthStateChanged,
+      sendPasswordResetEmail
+    } from './src/lib/firebase.js';
+
+    import { setDoc, getDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    // ── PROTECTED ROUTE REDIRECT (Logged In Users Skip Auth) ──
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.location.replace('index.html');
+      }
+    });
+
+    let isLoginMode = true;
+
+    const toggleMode = (mode) => {
+      isLoginMode = mode === 'login';
+
+      document.getElementById('tab-login').classList.toggle('active', isLoginMode);
+      document.getElementById('tab-register').classList.toggle('active', !isLoginMode);
+
+      document.getElementById('name-group').style.display = isLoginMode ? 'none' : 'block';
+      document.getElementById('forgot-link-container').style.display = isLoginMode ? 'block' : 'none';
+
+      document.getElementById('submit-btn').innerHTML = isLoginMode ? 'login' : 'Sign Up';
+      document.getElementById('name-field').required = !isLoginMode;
+
+      hideToast();
+    };
+
+    document.getElementById('tab-login').addEventListener('click', () => toggleMode('login'));
+    document.getElementById('tab-register').addEventListener('click', () => toggleMode('register'));
+
+    function showToast(msg, type = 'error') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = type;
+      t.style.display = 'block';
+    }
+    function hideToast() {
+      document.getElementById('toast').style.display = 'none';
+    }
+
+    async function initializeUserProfile(user, name) {
+      const userRef = doc(db, 'users', user.uid);
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        await setDoc(userRef, {
+          uid: user.uid,
+          email: user.email,
+          displayName: name || user.displayName || 'Commander',
+          createdAt: serverTimestamp(),
+          clearanceLevel: 'Analyst'
+        });
+      }
+    }
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Skip logic if credentials aren't plugged in
+      if (!window.__ENV__.FIREBASE_PROJECT_ID || window.__ENV__.FIREBASE_PROJECT_ID === 'YOUR_PROJECT_ID_HERE') {
+        showToast("Mock Mode: API Keys required. Search 'YOUR_API_KEY_HERE' in auth.html.", 'error');
+        return;
+      }
+
+      const email = document.getElementById('email-field').value;
+      const pass = document.getElementById('pass-field').value;
+      const name = document.getElementById('name-field').value;
+
+      const btn = document.getElementById('submit-btn');
+      const ogText = btn.innerHTML;
+      btn.innerHTML = `<span class="live-dot" style="width:6px;height:6px;margin-right:8px;"></span> Executing...`;
+      btn.disabled = true;
+
+      try {
+        if (isLoginMode) {
+          await signInWithEmailAndPassword(auth, email, pass);
+        } else {
+          const cred = await createUserWithEmailAndPassword(auth, email, pass);
+          await initializeUserProfile(cred.user, name);
+        }
+        // Auth observer will auto-redirect on success
+      } catch (error) {
+        console.error(error);
+        const code = error.code.split('/')[1]?.replace(/-/g, ' ');
+        showToast(`Access Denied: ${code || error.message}`);
+        btn.innerHTML = ogText;
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('google-btn').addEventListener('click', async () => {
+      if (!window.__ENV__.FIREBASE_PROJECT_ID || window.__ENV__.FIREBASE_PROJECT_ID === 'YOUR_PROJECT_ID_HERE') {
+        showToast("Mock Mode: API Keys required. Search 'YOUR_API_KEY_HERE' in auth.html.", 'error');
+        return;
+      }
+      try {
+        const cred = await signInWithPopup(auth, googleProvider);
+        await initializeUserProfile(cred.user);
+        // Auto redirects
+      } catch (error) {
+        if (error.code !== 'auth/popup-closed-by-user') {
+          showToast(`Auth Error: ${error.message}`);
+        }
+      }
+    });
+
+    document.getElementById('reset-btn').addEventListener('click', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email-field').value;
+      if (!email) {
+        showToast("Please input an email address to reset coordinates.", 'error');
+        return;
+      }
+      if (!window.__ENV__.FIREBASE_PROJECT_ID || window.__ENV__.FIREBASE_PROJECT_ID === 'YOUR_PROJECT_ID_HERE') {
+        showToast("Mock Mode: Project keys required for password reset.", 'error');
+        return;
+      }
+      try {
+        await sendPasswordResetEmail(auth, email);
+        showToast("Recovery transmission sent to your email.", 'success');
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  </script>
+</body>
+
+</html>
