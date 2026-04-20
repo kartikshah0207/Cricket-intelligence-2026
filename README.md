@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # IPL Command Center — Firebase Setup Guide
 
 ## Folder Structure
@@ -91,3 +92,7 @@ Firebase Console → Firestore → Rules tab → Publish
 ## Firebase SDK Version
 Using **Firebase JS SDK v10.12.0** (modular/tree-shakeable) via CDN.
 All imports use the modular `firebase/app` and `firebase/firestore` syntax.
+=======
+# Cricket-intelligence-2026
+A high-performance Real-Time Cricket Analytics Dashboard built with the MERN stack and Spring Boot. Features AI-driven win probabilities, ball-by-ball intelligence, and predictive pressure indexing.
+>>>>>>> fb6655256624ef1de4b4229dd0f8ebbe4142c075
